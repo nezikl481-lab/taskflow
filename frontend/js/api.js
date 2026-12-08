@@ -28,6 +28,21 @@ const Api = {
     return data;
   },
 
+  // file upload: the browser sets the multipart Content-Type with the boundary itself
+  async upload(path, formData) {
+    const res = await fetch(path, { method: "POST", body: formData, headers: { Authorization: `Bearer ${this.token}` } });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(data?.detail || `Error ${res.status}`);
+    return data;
+  },
+
+  // binary download (avatar, data export) with the login token -> Blob
+  async blob(path) {
+    const res = await fetch(path, { headers: { Authorization: `Bearer ${this.token}` } });
+    if (!res.ok) return null;
+    return res.blob();
+  },
+
   get: path => Api.request(path),
   post: (path, body) => Api.request(path, { method: "POST", body }),
   patch: (path, body) => Api.request(path, { method: "PATCH", body }),

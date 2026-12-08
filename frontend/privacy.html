@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy – TaskFlow</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+  .doc { max-width: 760px; margin: 0 auto; padding: 40px 16px 64px; line-height: 1.6; }
+  .doc h1 { font-size: 34px; } .doc h2 { font-size: 20px; margin-top: 26px; }
+  .doc .note { background: var(--card); border: 1px solid var(--line); padding: 12px 14px; border-radius: 12px; }
+</style>
+</head>
+<body>
+<main class="doc">
+  <p><a href="./">← TaskFlow</a></p>
+  <h1>Privacy policy</h1>
+  <p class="note">TaskFlow is a portfolio project. This page describes exactly what the app does with your data.</p>
+
+  <h2>What we store</h2>
+  <ul>
+    <li>your e-mail and name;</li>
+    <li>your password only as a <b>PBKDF2-SHA256 hash</b> with a random salt (600 000 rounds), never the password itself;</li>
+    <li>login tokens only as a <b>SHA-256 hash</b>; they expire after 7 days;</li>
+    <li>your tasks, habits and the days you checked them;</li>
+    <li>an optional profile photo: resized to 256 × 256 px on the server, with <b>all metadata removed</b> (EXIF, including GPS location).</li>
+  </ul>
+  <p>No tracking cookies, no analytics, no ads. The theme and the last opened tab are saved only in your browser.</p>
+
+  <h2>Who can see it</h2>
+  <p>Only you. Every request checks that a task or habit belongs to the logged-in user; other users get "not found". The profile photo is served only with your login token.</p>
+
+  <h2>Your rights (GDPR / RODO)</h2>
+  <ul>
+    <li><b>Access and portability</b>: Account → "Export my data" downloads everything as JSON.</li>
+    <li><b>Erasure</b>: Account → "Delete my account" removes your profile, tasks, habits and photo immediately.</li>
+    <li><b>Rectification</b>: edit tasks and habits, change your photo and password at any time.</li>
+  </ul>
+
+  <h2>Security</h2>
+  <ul>
+    <li>HTTPS only;</li>
+    <li>after 5 wrong passwords the login is blocked for 15 minutes (protection against guessing);</li>
+    <li>changing the password logs out all other devices;</li>
+    <li>uploads are checked: only real images up to 3 MB are accepted.</li>
+  </ul>
+</main>
+</body>
+</html>

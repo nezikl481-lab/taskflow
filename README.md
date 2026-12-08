@@ -1,10 +1,10 @@
-# TaskFlow – task tracker
+# TaskFlow – tasks & habits
 
 **Live:** https://taskflow-z24l.onrender.com
 
 _Free hosting on Render: after a pause the first request can take ~30 seconds while the server wakes up._
 
-A Kanban-style task tracker with user accounts.
+A Kanban task board and a **daily habit tracker** with user accounts, profile photos and GDPR tools.
 **Backend:** Python, FastAPI, SQLModel, SQLite · **Frontend:** HTML, CSS, vanilla JavaScript
 
 Try it with the demo account: **demo@taskflow.dev / demo1234** (button "Try the demo account").
@@ -22,7 +22,16 @@ Try it with the demo account: **demo@taskflow.dev / demo1234** (button "Try the 
 - **Overdue** tasks are highlighted
 - **Statistics** calculated in SQL with `GROUP BY`: tasks per status, overdue, done in the last 7 days
 - Each user sees **only their own tasks** (another user's task returns `404`)
-- 9 automated tests (pytest)
+- **Habits** 🔥
+  - daily check-ins, **current and best streak**, success rate for 30 days
+  - week strip to mark past days, **activity map** for 18 weeks (like GitHub's contribution graph)
+  - streak logic in pure functions (`app/streaks.py`), a unique index stops double check-ins
+  - "today" comes from the browser, so the user's own time zone decides the date
+- **Profile photo**: upload, the server checks it's a real image (Pillow), crops it to 256 × 256 and **removes EXIF metadata** (e.g. GPS position)
+- **Privacy (GDPR / RODO)**: export all my data as JSON, delete account (asks for the password), change password (logs out other devices), privacy policy page
+- **Security**: login blocked for 15 minutes after 5 wrong passwords (`429`), security headers, the shared demo account can't change its password or photo
+- **Dark / light theme** (remembered in the browser, follows the system setting)
+- 19 automated tests (pytest)
 
 ## API
 
@@ -36,6 +45,14 @@ Try it with the demo account: **demo@taskflow.dev / demo1234** (button "Try the 
 | POST | `/api/tasks` | ✔ | create |
 | GET / PATCH / DELETE | `/api/tasks/{id}` | ✔ | read / partial update / delete |
 | GET | `/api/tasks/stats` | ✔ | dashboard numbers |
+| GET / POST | `/api/habits` | ✔ | habits with streaks / create |
+| PATCH / DELETE | `/api/habits/{id}` | ✔ | edit / delete |
+| POST | `/api/habits/{id}/toggle?day=` | ✔ | check or uncheck a day |
+| GET | `/api/habits/{id}/history?weeks=18` | ✔ | days for the activity map |
+| POST / GET / DELETE | `/api/account/avatar` | ✔ | upload / get / remove the photo |
+| GET | `/api/account/export` | ✔ | all my data as JSON |
+| POST | `/api/account/password` | ✔ | change password |
+| DELETE | `/api/account` | ✔ | delete account and all data |
 
 Auth header: `Authorization: Bearer <token>`. Docs: `/docs`.
 

@@ -18,7 +18,9 @@ function showAuth() {
 async function showApp() {
   try {
     const user = await Api.get("/api/auth/me");
+    window.currentUser = user;
     $("#userName").textContent = user.name;
+    window.renderProfile?.(user);          // avatar + account page (account.js)
     $("#authView").hidden = true;
     $("#appView").hidden = false;
     await refresh();
@@ -229,5 +231,31 @@ $("#deleteBtn").addEventListener("click", async () => {
   refresh();
 });
 
+/* ================= views (Board / Habits / Account) ================= */
+function showView(view) {
+  $$(".views [data-view]").forEach(b => b.setAttribute("aria-selected", b.dataset.view === view));
+  $$("#appView [data-pane]").forEach(p => (p.hidden = p.dataset.pane !== view));
+  if (view === "habits") window.loadHabits?.();
+  try { sessionStorage.setItem("tf-view", view); } catch { /* ignore */ }
+}
+$(".views").addEventListener("click", e => { const b = e.target.closest("[data-view]"); if (b) showView(b.dataset.view); });
+$("#meBtn").addEventListener("click", () => showView("account"));
+
+/* ================= dark / light theme ================= */
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $("#themeBtn").textContent = theme === "dark" ? "☀️" : "🌙";
+  try { localStorage.setItem("tf-theme", theme); } catch { /* ignore */ }
+}
+$("#themeBtn").addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+setTheme(document.documentElement.dataset.theme || "light");
+
 /* ================= start ================= */
-Api.token ? showApp() : showAuth();
+// wait until habits.js and account.js are loaded too
+document.addEventListener("DOMContentLoaded", async () => {
+  if (!Api.token) return showAuth();
+  await showApp();
+  let view = "board";
+  try { view = sessionStorage.getItem("tf-view") || "board"; } catch { /* ignore */ }
+  showView(view);
+});

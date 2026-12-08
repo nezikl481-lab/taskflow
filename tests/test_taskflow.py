@@ -97,3 +97,112 @@ def test_demo_account_exists(client):
     assert r.status_code == 200
     tasks = client.get("/api/tasks", headers={"Authorization": f"Bearer {r.json()['token']}"}).json()
     assert len(tasks) >= 5
+
+
+# ---------- habits ----------
+from datetime import date as _date, timedelta as _td
+from app import streaks
+
+
+def test_streak_maths():
+    today = _date(2026, 12, 8)
+    days = {today - _td(days=i) for i in (1, 2, 3, 5, 6, 7, 8, 9)}
+    assert streaks.current_streak(days, today) == 3          # today not done yet: streak ends yesterday
+    assert streaks.current_streak(days | {today}, today) == 4
+    assert streaks.best_streak(days) == 5                    # days 5..9
+    assert streaks.last_n({today}, today, 3) == [False, False, True]
+
+
+def test_habit_flow(client, auth):
+    h = client.post("/api/habits", json={"name": "Read", "emoji": "📚", "color": "#ff0000"}, headers=auth).json()
+    today = _date.today()
+    for i in (0, 1, 2):
+        r = client.post(f"/api/habits/{h['id']}/toggle", params={"day": (today - _td(days=i)).isoformat()}, headers=auth)
+    body = r.json()
+    assert body["current_streak"] == 3 and body["done_today"] and body["total"] == 3
+    # toggling again removes the check
+    body = client.post(f"/api/habits/{h['id']}/toggle", headers=auth).json()
+    assert not body["done_today"] and body["current_streak"] == 2
+    hist = client.get(f"/api/habits/{h['id']}/history", headers=auth).json()
+    assert len(hist["days"]) == 2
+
+
+def test_habit_rules(client, auth):
+    h = client.post("/api/habits", json={"name": "Run"}, headers=auth).json()
+    future = (_date.today() + _td(days=1)).isoformat()
+    assert client.post(f"/api/habits/{h['id']}/toggle", params={"day": future}, headers=auth).status_code == 422
+    assert client.post("/api/habits", json={"name": "X", "color": "red"}, headers=auth).status_code == 422
+    other = register(client)
+    assert client.post(f"/api/habits/{h['id']}/toggle", headers=other).status_code == 404
+
+
+def test_demo_has_habits(client):
+    t = client.post("/api/auth/login", json={"email": "demo@taskflow.dev", "password": "demo1234"}).json()["token"]
+    habits = client.get("/api/habits", headers={"Authorization": f"Bearer {t}"}).json()
+    assert len(habits) == 5 and max(h["best_streak"] for h in habits) >= 6
+
+
+# ---------- account / privacy ----------
+import io as _io
+
+
+def _png(size=(600, 400)):
+    from PIL import Image
+    buf = _io.BytesIO()
+    img = Image.new("RGB", size, (200, 30, 30))
+    exif = Image.Exif(); exif[0x010F] = "SecretCam"           # camera make, stands in for GPS data
+    img.save(buf, "JPEG", exif=exif)
+    return buf.getvalue()
+
+
+def test_avatar_upload_resizes_and_strips_exif(client, auth):
+    from PIL import Image
+    r = client.post("/api/account/avatar", files={"file": ("me.jpg", _png(), "image/jpeg")}, headers=auth)
+    assert r.status_code == 200 and r.json()["avatar_version"] == 1
+    img_bytes = client.get("/api/account/avatar", headers=auth).content
+    img = Image.open(_io.BytesIO(img_bytes))
+    assert img.size == (256, 256)
+    assert not dict(img.getexif())                            # metadata removed
+
+
+def test_avatar_rejects_non_images(client, auth):
+    r = client.post("/api/account/avatar", files={"file": ("x.png", b"not an image", "image/png")}, headers=auth)
+    assert r.status_code == 422
+    r = client.post("/api/account/avatar", files={"file": ("x.txt", b"hello", "text/plain")}, headers=auth)
+    assert r.status_code == 415
+
+
+def test_export_and_delete_account(client):
+    headers = register(client, email="gone@example.com")
+    client.post("/api/tasks", json={"title": "Secret task"}, headers=headers)
+    exported = client.get("/api/account/export", headers=headers)
+    assert exported.status_code == 200 and "Secret task" in exported.text
+    assert client.request("DELETE", "/api/account", json={"password": "wrong"}, headers=headers).status_code == 403
+    assert client.request("DELETE", "/api/account", json={"password": "secret123"}, headers=headers).status_code == 204
+    assert client.get("/api/tasks", headers=headers).status_code == 401
+    assert client.post("/api/auth/login", json={"email": "gone@example.com", "password": "secret123"}).status_code == 401
+
+
+def test_password_change_logs_out_everywhere(client):
+    headers = register(client, email="pw@example.com")
+    r = client.post("/api/account/password", json={"current_password": "secret123", "new_password": "newsecret99"}, headers=headers)
+    assert r.status_code == 204
+    assert client.get("/api/tasks", headers=headers).status_code == 401
+    assert client.post("/api/auth/login", json={"email": "pw@example.com", "password": "newsecret99"}).status_code == 200
+
+
+def test_login_brute_force_is_blocked(client):
+    from app.routers import auth as auth_router
+    auth_router.failed.clear()
+    register(client, email="bf@example.com")
+    codes = [client.post("/api/auth/login", json={"email": "bf@example.com", "password": "nope-nope"}).status_code for _ in range(6)]
+    assert codes[:5] == [401] * 5 and codes[5] == 429
+    auth_router.failed.clear()
+
+
+def test_demo_account_is_protected(client):
+    tok = client.post("/api/auth/login", json={"email": "demo@taskflow.dev", "password": "demo1234"}).json()["token"]
+    h = {"Authorization": f"Bearer {tok}"}
+    assert client.post("/api/account/avatar", files={"file": ("a.jpg", _png(), "image/jpeg")}, headers=h).status_code == 403
+    assert client.post("/api/account/password", json={"current_password": "demo1234", "new_password": "hacked123"}, headers=h).status_code == 403
+    assert client.request("DELETE", "/api/account", json={"password": "demo1234"}, headers=h).status_code == 403

@@ -1,10 +1,11 @@
-"""Demo account with example tasks, so visitors can try the app without registering."""
+"""Demo account with example tasks and habits, so visitors can try the app without registering."""
 
+import random
 from datetime import date, datetime, timedelta, timezone
 
 from sqlmodel import Session, select
 
-from app.models import Priority, Status, Task, User
+from app.models import Habit, HabitCheck, Priority, Status, Task, User
 from app.security import hash_password
 
 DEMO_EMAIL = "demo@taskflow.dev"
@@ -21,6 +22,15 @@ DEMO_TASKS = [
     ("Fix mobile menu on the hotel site", "", Status.done, Priority.medium, -6),
 ]
 
+# name, emoji, colour, how often it was done in the past (0..1)
+DEMO_HABITS = [
+    ("Code 1 hour", "💻", "#4f46e5", 0.85),
+    ("LeetCode task", "🧩", "#0ea5e9", 0.6),
+    ("Read 20 pages", "📚", "#f59e0b", 0.7),
+    ("Polish words", "🇵🇱", "#ef4444", 0.5),
+    ("Walk 8 000 steps", "🚶", "#10b981", 0.75),
+]
+
 
 def seed(session: Session) -> None:
     if session.exec(select(User).where(User.email == DEMO_EMAIL)).first():
@@ -35,4 +45,12 @@ def seed(session: Session) -> None:
             due_date=date.today() + timedelta(days=due) if due is not None else None,
             completed_at=now - timedelta(days=1) if status == Status.done else None,
         ))
+    rng = random.Random(7)   # fixed seed -> the same demo history every time
+    for name, emoji, color, rate in DEMO_HABITS:
+        habit = Habit(user_id=user.id, name=name, emoji=emoji, color=color)
+        session.add(habit)
+        session.flush()
+        for i in range(1, 120):                      # past days only: today is left for the visitor
+            if rng.random() < rate or (i <= 6 and rate > 0.7):  # strong habits get a running streak
+                session.add(HabitCheck(habit_id=habit.id, day=date.today() - timedelta(days=i)))
     session.commit()

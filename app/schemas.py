@@ -21,6 +21,7 @@ class UserOut(BaseModel):
     id: int
     email: str
     name: str
+    avatar_version: int = 0
 
 
 class AuthOut(BaseModel):
@@ -66,3 +67,45 @@ class StatsOut(BaseModel):
     done: int
     overdue: int
     done_last_7_days: int
+
+
+HEX_COLOR = r"^#[0-9a-fA-F]{6}$"
+
+
+class HabitCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    emoji: str = Field(default="✅", min_length=1, max_length=8)
+    color: str = Field(default="#4f46e5", pattern=HEX_COLOR)
+
+
+class HabitUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=60)
+    emoji: str | None = Field(default=None, min_length=1, max_length=8)
+    color: str | None = Field(default=None, pattern=HEX_COLOR)
+
+
+class HabitOut(BaseModel):
+    id: int
+    name: str
+    emoji: str
+    color: str
+    done_today: bool
+    current_streak: int       # days in a row up to today (or yesterday, if today is not done yet)
+    best_streak: int
+    total: int
+    last_7: list[bool]        # oldest -> today
+    rate_30: float            # share of the last 30 days that were done, 0..1
+
+
+class HabitHistory(BaseModel):
+    habit_id: int
+    days: list[date]          # every day the habit was done in the requested period
+
+
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class AccountDelete(BaseModel):
+    password: str

@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TaskFlow – task board</title>
+<title>TaskFlow – tasks & habits</title>
+<script>/* apply the saved theme before the page paints, no flash */ try { document.documentElement.dataset.theme = localStorage.getItem("tf-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch {}</script>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -12,7 +13,7 @@
 <section id="authView" class="auth" hidden>
   <div class="auth-card">
     <h1 class="brand"><span class="dot"></span>TaskFlow</h1>
-    <p class="muted">Plan your work on a simple board.</p>
+    <p class="muted">Plan your tasks on a board and build daily habits.</p>
     <div class="switch" role="tablist">
       <button type="button" role="tab" data-mode="login" aria-selected="true">Log in</button>
       <button type="button" role="tab" data-mode="register" aria-selected="false">Sign up</button>
@@ -25,6 +26,7 @@
       <p id="authMsg" class="msg" role="alert"></p>
     </form>
     <button type="button" class="btn ghost wide" id="demoBtn">Try the demo account</button>
+    <p class="tiny muted">Passwords are hashed (PBKDF2), you can export or delete your data at any time. <a href="privacy.html">Privacy policy</a></p>
   </div>
 </section>
 
@@ -32,12 +34,19 @@
 <section id="appView" hidden>
   <header class="top">
     <h1 class="brand"><span class="dot"></span>TaskFlow</h1>
+    <nav class="views" role="tablist" aria-label="Sections">
+      <button type="button" role="tab" data-view="board" aria-selected="true">📋 Board</button>
+      <button type="button" role="tab" data-view="habits" aria-selected="false">🔥 Habits</button>
+      <button type="button" role="tab" data-view="account" aria-selected="false">👤 Account</button>
+    </nav>
     <div class="top-right">
-      <span id="userName" class="muted"></span>
+      <button type="button" class="icon-btn" id="themeBtn" aria-label="Switch dark / light theme">🌙</button>
+      <button type="button" class="me" id="meBtn" aria-label="Open account"><span class="avatar" id="topAvatar"></span><span id="userName"></span></button>
       <button type="button" class="btn ghost small" id="logoutBtn">Log out</button>
     </div>
   </header>
 
+  <section data-pane="board">
   <div class="stats" id="stats" aria-live="polite"></div>
 
   <div class="toolbar">
@@ -56,6 +65,62 @@
     <section class="column" data-status="in_progress"><h2>In progress <span class="count"></span></h2><div class="list" data-drop="in_progress"></div></section>
     <section class="column" data-status="done"><h2>Done <span class="count"></span></h2><div class="list" data-drop="done"></div></section>
   </main>
+  </section>
+
+  <!-- habits -->
+  <section data-pane="habits" hidden class="pane">
+    <div class="habits-head">
+      <div><h2>Daily habits</h2><p class="muted" id="habitSummary"></p></div>
+      <form id="habitForm" class="habit-form">
+        <select name="emoji" aria-label="Icon">
+          <option>✅</option><option>💻</option><option>📚</option><option>🏃</option><option>💧</option><option>🧘</option><option>🇵🇱</option><option>🎸</option><option>🥗</option><option>😴</option><option>🧩</option><option>✍️</option>
+        </select>
+        <input name="name" required maxlength="60" placeholder="New habit, e.g. Drink 2 l of water">
+        <input name="color" type="color" value="#4f46e5" aria-label="Colour">
+        <button class="btn primary">Add</button>
+      </form>
+    </div>
+    <div id="habitList" class="habit-list"></div>
+  </section>
+
+  <!-- account -->
+  <section data-pane="account" hidden class="pane account">
+    <div class="acc-card profile">
+      <div class="avatar big" id="bigAvatar"></div>
+      <div>
+        <h2 id="accName"></h2><p class="muted" id="accEmail"></p>
+        <div class="row-btns">
+          <label class="btn primary small file-btn">Upload photo<input type="file" id="avatarInput" accept="image/jpeg,image/png,image/webp,image/gif" hidden></label>
+          <button type="button" class="btn ghost small" id="avatarRemove">Remove photo</button>
+        </div>
+        <p class="tiny muted">The photo is cropped to 256 × 256 px on the server and its metadata (EXIF, e.g. GPS location) is removed.</p>
+        <p id="avatarMsg" class="msg"></p>
+      </div>
+    </div>
+    <div class="acc-grid">
+      <form class="acc-card" id="pwForm">
+        <h3>Change password</h3>
+        <label>Current password<input name="current_password" type="password" required autocomplete="current-password"></label>
+        <label>New password<input name="new_password" type="password" required minlength="8" autocomplete="new-password"></label>
+        <button class="btn primary">Change</button>
+        <p class="tiny muted">You will be logged out on all other devices.</p>
+        <p id="pwMsg" class="msg"></p>
+      </form>
+      <div class="acc-card">
+        <h3>Your data</h3>
+        <p class="muted">Download everything TaskFlow stores about you (profile, tasks, habits) as a JSON file.</p>
+        <button type="button" class="btn ghost" id="exportBtn">⬇ Export my data</button>
+        <p class="tiny"><a href="privacy.html" target="_blank">Privacy policy</a></p>
+      </div>
+      <form class="acc-card danger" id="deleteForm">
+        <h3>Delete account</h3>
+        <p class="muted">Removes your account, tasks, habits and photo for good.</p>
+        <label>Password<input name="password" type="password" required autocomplete="current-password"></label>
+        <button class="btn danger">Delete my account</button>
+        <p id="delMsg" class="msg"></p>
+      </form>
+    </div>
+  </section>
 </section>
 
 <!-- create / edit -->
@@ -81,5 +146,7 @@
 
 <script src="js/api.js"></script>
 <script src="js/app.js"></script>
+<script src="js/habits.js"></script>
+<script src="js/account.js"></script>
 </body>
 </html>
