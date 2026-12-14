@@ -3,7 +3,7 @@ export of all my data, password change and deleting the account."""
 
 import io
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
@@ -19,7 +19,7 @@ from app.seed import DEMO_EMAIL
 router = APIRouter(prefix="/api/account", tags=["account"])
 SessionDep = Annotated[Session, Depends(get_session)]
 
-MAX_UPLOAD = 3 * 1024 * 1024          # 3 MB
+MAX_UPLOAD = 3 * 1024 * 1024  # 3 MB
 AVATAR_SIZE = 256
 
 
@@ -35,10 +35,10 @@ def make_avatar(raw: bytes) -> bytes:
     photo), and anything that is not a real image is rejected."""
     try:
         img = Image.open(io.BytesIO(raw))
-        img = ImageOps.exif_transpose(img)            # respect phone rotation before EXIF is removed
+        img = ImageOps.exif_transpose(img)  # respect phone rotation before EXIF is removed
         img = ImageOps.fit(img.convert("RGB"), (AVATAR_SIZE, AVATAR_SIZE), Image.Resampling.LANCZOS)
-    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
-        raise HTTPException(422, "This file is not a valid image")
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as err:
+        raise HTTPException(422, "This file is not a valid image") from err
     out = io.BytesIO()
     img.save(out, "JPEG", quality=85, optimize=True)
     return out.getvalue()
@@ -85,14 +85,24 @@ def export_my_data(user: CurrentUser, session: SessionDep):
     tasks = session.exec(select(Task).where(Task.user_id == user.id)).all()
     habits = session.exec(select(Habit).where(Habit.user_id == user.id)).all()
     data = {
-        "exported_at": datetime.now(timezone.utc).isoformat(),
-        "profile": {"email": user.email, "name": user.name, "created_at": user.created_at.isoformat(),
-                    "has_avatar": bool(user.avatar)},
+        "exported_at": datetime.now(UTC).isoformat(),
+        "profile": {
+            "email": user.email,
+            "name": user.name,
+            "created_at": user.created_at.isoformat(),
+            "has_avatar": bool(user.avatar),
+        },
         "tasks": [t.model_dump(mode="json", exclude={"user_id"}) for t in tasks],
         "habits": [
-            {**h.model_dump(mode="json", exclude={"user_id"}),
-             "checked_days": [d.isoformat() for d in session.exec(
-                 select(HabitCheck.day).where(HabitCheck.habit_id == h.id).order_by(HabitCheck.day)).all()]}
+            {
+                **h.model_dump(mode="json", exclude={"user_id"}),
+                "checked_days": [
+                    d.isoformat()
+                    for d in session.exec(
+                        select(HabitCheck.day).where(HabitCheck.habit_id == h.id).order_by(HabitCheck.day)
+                    ).all()
+                ],
+            }
             for h in habits
         ],
     }
@@ -126,8 +136,10 @@ def delete_account(data: AccountDelete, user: CurrentUser, session: SessionDep):
         for c in session.exec(select(HabitCheck).where(HabitCheck.habit_id == habit.id)).all():
             session.delete(c)
         session.delete(habit)
-    for row in [*session.exec(select(Task).where(Task.user_id == user.id)).all(),
-                *session.exec(select(AuthToken).where(AuthToken.user_id == user.id)).all()]:
+    for row in [
+        *session.exec(select(Task).where(Task.user_id == user.id)).all(),
+        *session.exec(select(AuthToken).where(AuthToken.user_id == user.id)).all(),
+    ]:
         session.delete(row)
     session.delete(user)
     session.commit()

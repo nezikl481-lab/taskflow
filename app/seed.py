@@ -1,7 +1,7 @@
 """Demo account with example tasks and habits, so visitors can try the app without registering."""
 
 import random
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 from sqlmodel import Session, select
 
@@ -14,7 +14,13 @@ DEMO_PASSWORD = "demo1234"
 DEMO_TASKS = [
     ("Prepare CV in English", "Add new projects and the GitHub link.", Status.done, Priority.high, -3),
     ("Learn SQL JOINs", "INNER, LEFT, RIGHT. Practise on the hotel database.", Status.in_progress, Priority.medium, 2),
-    ("Write tests for the cafe API", "Reservation conflicts, opening hours, validation.", Status.in_progress, Priority.high, 1),
+    (
+        "Write tests for the cafe API",
+        "Reservation conflicts, opening hours, validation.",
+        Status.in_progress,
+        Priority.high,
+        1,
+    ),
     ("Deploy projects to Render", "", Status.todo, Priority.high, 4),
     ("Read about Docker", "Images, containers, docker-compose.", Status.todo, Priority.low, None),
     ("Update LinkedIn profile", "Headline, About, Projects section.", Status.todo, Priority.medium, -1),
@@ -38,19 +44,25 @@ def seed(session: Session) -> None:
     user = User(email=DEMO_EMAIL, name="Demo User", password_hash=hash_password(DEMO_PASSWORD))
     session.add(user)
     session.flush()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     for title, desc, status, priority, due in DEMO_TASKS:
-        session.add(Task(
-            user_id=user.id, title=title, description=desc, status=status, priority=priority,
-            due_date=date.today() + timedelta(days=due) if due is not None else None,
-            completed_at=now - timedelta(days=1) if status == Status.done else None,
-        ))
-    rng = random.Random(7)   # fixed seed -> the same demo history every time
+        session.add(
+            Task(
+                user_id=user.id,
+                title=title,
+                description=desc,
+                status=status,
+                priority=priority,
+                due_date=date.today() + timedelta(days=due) if due is not None else None,
+                completed_at=now - timedelta(days=1) if status == Status.done else None,
+            )
+        )
+    rng = random.Random(7)  # fixed seed -> the same demo history every time
     for name, emoji, color, rate in DEMO_HABITS:
         habit = Habit(user_id=user.id, name=name, emoji=emoji, color=color)
         session.add(habit)
         session.flush()
-        for i in range(1, 120):                      # past days only: today is left for the visitor
+        for i in range(1, 120):  # past days only: today is left for the visitor
             if rng.random() < rate or (i <= 6 and rate > 0.7):  # strong habits get a running streak
                 session.add(HabitCheck(habit_id=habit.id, day=date.today() - timedelta(days=i)))
     session.commit()

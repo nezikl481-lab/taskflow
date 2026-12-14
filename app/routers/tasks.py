@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -61,7 +61,7 @@ def list_tasks(
 def create_task(data: TaskCreate, user: CurrentUser, session: SessionDep):
     task = Task(user_id=user.id, **data.model_dump())
     if task.status == Status.done:
-        task.completed_at = datetime.now(timezone.utc)
+        task.completed_at = datetime.now(UTC)
     session.add(task)
     session.commit()
     session.refresh(task)
@@ -71,22 +71,20 @@ def create_task(data: TaskCreate, user: CurrentUser, session: SessionDep):
 @router.get("/stats", response_model=StatsOut)
 def stats(user: CurrentUser, session: SessionDep):
     """Counts for the dashboard, calculated by the database with GROUP BY."""
-    rows = session.exec(
-        select(Task.status, func.count()).where(Task.user_id == user.id).group_by(Task.status)
-    ).all()
+    rows = session.exec(select(Task.status, func.count()).where(Task.user_id == user.id).group_by(Task.status)).all()
     counts = {s: 0 for s in Status} | {s: n for s, n in rows}
     overdue = session.exec(
-        select(func.count()).where(
-            Task.user_id == user.id, Task.status != Status.done, Task.due_date < date.today()
-        )
+        select(func.count()).where(Task.user_id == user.id, Task.status != Status.done, Task.due_date < date.today())
     ).one()
-    week_ago = datetime.now(timezone.utc) - timedelta(days=7)
-    done_recent = session.exec(
-        select(func.count()).where(Task.user_id == user.id, Task.completed_at >= week_ago)
-    ).one()
+    week_ago = datetime.now(UTC) - timedelta(days=7)
+    done_recent = session.exec(select(func.count()).where(Task.user_id == user.id, Task.completed_at >= week_ago)).one()
     return StatsOut(
-        total=sum(counts.values()), todo=counts[Status.todo], in_progress=counts[Status.in_progress],
-        done=counts[Status.done], overdue=overdue, done_last_7_days=done_recent,
+        total=sum(counts.values()),
+        todo=counts[Status.todo],
+        in_progress=counts[Status.in_progress],
+        done=counts[Status.done],
+        overdue=overdue,
+        done_last_7_days=done_recent,
     )
 
 
@@ -100,10 +98,10 @@ def update_task(task_id: int, data: TaskUpdate, user: CurrentUser, session: Sess
     task = get_own_task(session, task_id, user)
     changes = data.model_dump(exclude_unset=True)  # only the fields the client sent
     if "status" in changes and changes["status"] != task.status:
-        task.completed_at = datetime.now(timezone.utc) if changes["status"] == Status.done else None
+        task.completed_at = datetime.now(UTC) if changes["status"] == Status.done else None
     for field, value in changes.items():
         setattr(task, field, value)
-    task.updated_at = datetime.now(timezone.utc)
+    task.updated_at = datetime.now(UTC)
     session.add(task)
     session.commit()
     session.refresh(task)

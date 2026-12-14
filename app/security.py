@@ -3,7 +3,7 @@
 import hashlib
 import hmac
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
@@ -13,7 +13,7 @@ from sqlmodel import Session, select
 from app.database import get_session
 from app.models import AuthToken, User
 
-ITERATIONS = 600_000          # PBKDF2 rounds: slow on purpose, so brute force is expensive
+ITERATIONS = 600_000  # PBKDF2 rounds: slow on purpose, so brute force is expensive
 TOKEN_LIFETIME = timedelta(days=7)
 
 
@@ -38,10 +38,13 @@ def _hash_token(token: str) -> str:
 
 def create_token(session: Session, user: User) -> str:
     token = secrets.token_urlsafe(32)
-    session.add(AuthToken(
-        token_hash=_hash_token(token), user_id=user.id,
-        expires_at=datetime.now(timezone.utc) + TOKEN_LIFETIME,
-    ))
+    session.add(
+        AuthToken(
+            token_hash=_hash_token(token),
+            user_id=user.id,
+            expires_at=datetime.now(UTC) + TOKEN_LIFETIME,
+        )
+    )
     session.commit()
     return token  # the plain token is returned only once, to the client
 
@@ -55,7 +58,9 @@ def delete_token(session: Session, token: str) -> None:
 
 bearer = HTTPBearer(auto_error=False)
 UNAUTHORIZED = HTTPException(
-    status_code=status.HTTP_401_UNAUTHORIZED, detail="Not logged in", headers={"WWW-Authenticate": "Bearer"},
+    status_code=status.HTTP_401_UNAUTHORIZED,
+    detail="Not logged in",
+    headers={"WWW-Authenticate": "Bearer"},
 )
 
 
@@ -69,8 +74,8 @@ def current_user(
     row = session.exec(select(AuthToken).where(AuthToken.token_hash == _hash_token(credentials.credentials))).first()
     if row is None:
         raise UNAUTHORIZED
-    expires = row.expires_at if row.expires_at.tzinfo else row.expires_at.replace(tzinfo=timezone.utc)  # SQLite drops tz
-    if expires < datetime.now(timezone.utc):
+    expires = row.expires_at if row.expires_at.tzinfo else row.expires_at.replace(tzinfo=UTC)  # SQLite drops tz
+    if expires < datetime.now(UTC):
         session.delete(row)
         session.commit()
         raise UNAUTHORIZED

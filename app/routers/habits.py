@@ -17,7 +17,7 @@ MAX_HABITS = 20
 
 def own_habit(session: Session, habit_id: int, user: User) -> Habit:
     habit = session.get(Habit, habit_id)
-    if habit is None or habit.user_id != user.id:   # 404 for other users' habits: don't reveal they exist
+    if habit is None or habit.user_id != user.id:  # 404 for other users' habits: don't reveal they exist
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Habit not found")
     return habit
 
@@ -29,7 +29,10 @@ def checked_days(session: Session, habit_id: int) -> set[date]:
 def to_out(habit: Habit, days: set[date], today: date) -> HabitOut:
     last_30 = streaks.last_n(days, today, 30)
     return HabitOut(
-        id=habit.id, name=habit.name, emoji=habit.emoji, color=habit.color,
+        id=habit.id,
+        name=habit.name,
+        emoji=habit.emoji,
+        color=habit.color,
         done_today=today in days,
         current_streak=streaks.current_streak(days, today),
         best_streak=streaks.best_streak(days),
@@ -79,8 +82,9 @@ def delete_habit(habit_id: int, user: CurrentUser, session: SessionDep):
 
 
 @router.post("/{habit_id}/toggle", response_model=HabitOut)
-def toggle_day(habit_id: int, user: CurrentUser, session: SessionDep, day: date | None = None,
-               today: date | None = None):
+def toggle_day(
+    habit_id: int, user: CurrentUser, session: SessionDep, day: date | None = None, today: date | None = None
+):
     """Check or uncheck one day. Future days and days older than a year are not allowed."""
     today = today or date.today()
     day = day or today
@@ -97,8 +101,13 @@ def toggle_day(habit_id: int, user: CurrentUser, session: SessionDep, day: date 
 
 
 @router.get("/{habit_id}/history", response_model=HabitHistory)
-def history(habit_id: int, user: CurrentUser, session: SessionDep,
-            weeks: Annotated[int, Query(ge=1, le=53)] = 18, today: date | None = None):
+def history(
+    habit_id: int,
+    user: CurrentUser,
+    session: SessionDep,
+    weeks: Annotated[int, Query(ge=1, le=53)] = 18,
+    today: date | None = None,
+):
     """Days for the activity map (like the GitHub contribution graph)."""
     today = today or date.today()
     habit = own_habit(session, habit_id, user)

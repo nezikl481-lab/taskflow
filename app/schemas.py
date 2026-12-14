@@ -39,6 +39,7 @@ class TaskCreate(BaseModel):
 
 class TaskUpdate(BaseModel):
     """PATCH body: every field is optional, only sent fields are changed."""
+
     title: str | None = Field(default=None, min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=2000)
     status: Status | None = None
@@ -90,16 +91,16 @@ class HabitOut(BaseModel):
     emoji: str
     color: str
     done_today: bool
-    current_streak: int       # days in a row up to today (or yesterday, if today is not done yet)
+    current_streak: int  # days in a row up to today (or yesterday, if today is not done yet)
     best_streak: int
     total: int
-    last_7: list[bool]        # oldest -> today
-    rate_30: float            # share of the last 30 days that were done, 0..1
+    last_7: list[bool]  # oldest -> today
+    rate_30: float  # share of the last 30 days that were done, 0..1
 
 
 class HabitHistory(BaseModel):
     habit_id: int
-    days: list[date]          # every day the habit was done in the requested period
+    days: list[date]  # every day the habit was done in the requested period
 
 
 class PasswordChange(BaseModel):

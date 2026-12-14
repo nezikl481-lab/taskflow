@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from enum import Enum
 
 from sqlalchemy import Column, LargeBinary, UniqueConstraint
@@ -6,7 +6,7 @@ from sqlmodel import Field, SQLModel
 
 
 def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class Status(str, Enum):
@@ -29,7 +29,7 @@ class User(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utc_now)
     # profile photo: a small square JPEG (256 px) stored in the database, without EXIF metadata
     avatar: bytes | None = Field(default=None, sa_column=Column(LargeBinary, nullable=True))
-    avatar_version: int = 0      # changes on every upload, so browsers load the new picture
+    avatar_version: int = 0  # changes on every upload, so browsers load the new picture
 
 
 class AuthToken(SQLModel, table=True):
