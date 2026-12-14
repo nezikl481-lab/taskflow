@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-os.environ["DATABASE_URL"] = f"sqlite:///{Path(tempfile.mkdtemp()) / 'test.db'}"
+# CI sets TEST_DATABASE_URL to a real PostgreSQL; locally a throw-away SQLite file is used.
+os.environ["DATABASE_URL"] = os.getenv("TEST_DATABASE_URL") or f"sqlite:///{Path(tempfile.mkdtemp()) / 'test.db'}"
 
 from fastapi.testclient import TestClient  # noqa: E402
 

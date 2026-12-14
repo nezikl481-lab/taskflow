@@ -3,9 +3,10 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 from sqlmodel import Session
 
-from app.database import create_tables, engine
+from app.database import engine, run_migrations
 from app.routers import account, auth, habits, tasks
 from app.seed import seed
 
@@ -14,7 +15,7 @@ FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    create_tables()
+    run_migrations()  # create / update tables with Alembic
     with Session(engine) as session:
         seed(session)
     yield
@@ -35,6 +36,16 @@ async def security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "no-referrer"
     return response
+
+
+@app.get("/api/health", tags=["health"])
+def health():
+    """Shows that the app can reach its database, and which one it is."""
+    with engine.connect() as conn:
+        version = conn.execute(
+            text("SELECT sqlite_version()" if engine.dialect.name == "sqlite" else "SHOW server_version")
+        ).scalar()
+    return {"status": "ok", "database": engine.dialect.name, "version": version}
 
 
 app.include_router(auth.router)

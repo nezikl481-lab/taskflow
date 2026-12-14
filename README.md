@@ -7,7 +7,7 @@
 _Free hosting on Render: after a pause the first request can take ~30 seconds while the server wakes up._
 
 A Kanban task board and a **daily habit tracker** with user accounts, profile photos and GDPR tools.
-**Backend:** Python, FastAPI, SQLModel, SQLite · **Frontend:** HTML, CSS, vanilla JavaScript
+**Backend:** Python, FastAPI, SQLModel, **PostgreSQL**, **Alembic** migrations · **Frontend:** HTML, CSS, vanilla JavaScript
 
 Try it with the demo account: **demo@taskflow.dev / demo1234** (button "Try the demo account").
 
@@ -33,7 +33,7 @@ Try it with the demo account: **demo@taskflow.dev / demo1234** (button "Try the 
 - **Privacy (GDPR / RODO)**: export all my data as JSON, delete account (asks for the password), change password (logs out other devices), privacy policy page
 - **Security**: login blocked for 15 minutes after 5 wrong passwords (`429`), security headers, the shared demo account can't change its password or photo
 - **Dark / light theme** (remembered in the browser, follows the system setting)
-- 19 automated tests (pytest)
+- 21 automated tests (pytest), run on **SQLite and PostgreSQL** in CI
 
 ## API
 
@@ -63,7 +63,7 @@ Auth header: `Authorization: Bearer <token>`. Docs: `/docs`.
 ```
 app/
   main.py          app, startup, serves the frontend
-  database.py      engine and session
+  database.py      engine, session, runs migrations on start
   models.py        User, AuthToken, Task (+ Status, Priority enums)
   schemas.py       request / response models
   security.py      password hashing, tokens, current_user dependency
@@ -74,7 +74,33 @@ frontend/
   index.html  css/style.css
   js/api.js        fetch wrapper (token, errors)
   js/app.js        login screen, board, drag & drop, dialog
-tests/
+migrations/        Alembic: env.py + versions/ (one file per schema change)
+alembic.ini
+tests/             incl. test_migrations.py (models = migrations, downgrade/upgrade)
+```
+
+## Database and migrations
+
+- Production uses **PostgreSQL** (a free Render database, `DATABASE_URL` comes from `render.yaml`).
+  Locally, without `DATABASE_URL`, the app uses a SQLite file, so it starts with no setup.
+- The schema is managed by **Alembic**. On every start the app runs `alembic upgrade head`:
+  new migrations are applied, old ones are skipped.
+- Change a model → create a migration → review it → commit:
+
+```bash
+alembic revision --autogenerate -m "add tags to tasks"
+alembic upgrade head        # apply
+alembic downgrade -1        # undo the last one
+```
+
+- `tests/test_migrations.py` fails if a model was changed without a migration, and checks that all migrations can be undone and applied again.
+- `GET /api/health` shows which database the app is connected to.
+
+Run against a local PostgreSQL:
+
+```bash
+set DATABASE_URL=postgresql://user:password@localhost:5432/taskflow
+uvicorn app.main:app --reload
 ```
 
 ## Run locally
@@ -103,7 +129,7 @@ Every push runs **GitHub Actions** (`.github/workflows/ci.yml`):
 
 1. `ruff check .` – linter (unused imports, common bugs, import order)
 2. `ruff format --check .` – the code has one consistent style
-3. `pytest` – all automated tests
+3. `pytest` – all automated tests, twice: on SQLite and on a PostgreSQL 17 service container
 4. `docker build` – the Docker image still builds
 
 Run the same checks locally:
@@ -117,7 +143,7 @@ ruff check . && ruff format --check . && pytest
 
 - JWT or HttpOnly cookies instead of a token in `localStorage`
 - moving tasks on touch screens (drag & drop API works only with a mouse)
-- PostgreSQL and Alembic migrations
+- Redis for the login rate limit, so it works with several server instances
 
 ---
 
